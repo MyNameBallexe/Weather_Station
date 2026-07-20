@@ -1,0 +1,57 @@
+/* Gradients for cards */
+.header-gradient { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+.temperature-gradient { background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%); }
+.humidity-gradient { background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); }
+.pm-gradient { background: linear-gradient(135deg, #d299c2 0%, #fef9d7 100%); }
+
+.pm-good { background: linear-gradient(135deg, #a8e6cf 0%, #dcedc1 100%); border: 2px solid #22c55e; }
+.pm-moderate { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border: 2px solid #f59e0b; }
+.pm-unhealthy { background: linear-gradient(135deg, #fecaca 0%, #fca5a5 100%); border: 2px solid #ef4444; }
+
+.card { border: 1px solid rgba(0,0,0,.06); transition: all .25s ease; border-radius: 1rem; }
+.card:hover { transform: translateY(-4px); box-shadow: 0 .75rem 1.25rem rgba(0,0,0,.08); }
+
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+.dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; animation: pulse 2s infinite; }
+
+/* Cute base */
+body { font-family: 'Quicksand', system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, sans-serif; }
+.cute-badge { border-radius: 999px; padding: .35rem .75rem; font-weight: 700; letter-spacing: .2px; }
+.cute-ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+.cute-mid { background: #fef9c3; color: #854d0e; border: 1px solid #fde68a; }
+.cute-bad { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+.cute-na { background: #e5e7eb; color: #374151; border: 1px solid #d1d5db; }
+/* Cute table backgrounds */
+.table-cute tbody tr { background-color: #ffffff; transition: background-color .18s ease; }
+.table-cute tbody tr:hover { background-color: #f0f9ff; }
+.table-cute td, .table-cute th { border-color: rgba(0,0,0,.06); }
+
+/* Cute popover */
+.popover.cute-pop { border-radius: 12px; border: 1px solid rgba(0,0,0,.1); box-shadow: 0 12px 28px rgba(0,0,0,.15); }
+.popover.cute-pop .popover-header { font-weight: 700; border-bottom-color: rgba(0,0,0,.06); }
+.popover.cute-pop .popover-body { font-size: .9rem; line-height: 1.4; }
+.pop-anim { opacity: 0; transform: translateY(6px); transition: opacity .18s ease, transform .18s ease; }
+.pop-anim.show { opacity: 1; transform: translateY(0); }
+
+/* Dark theme overrides */
+:root[data-bs-theme='dark'] body { background-color: #0b1220 !important; color: #e5e7eb; }
+:root[data-bs-theme='dark'] body.bg-light { background-color: #0b1220 !important; }
+:root[data-bs-theme='dark'] .card { background-color: #0f172a; border-color: #1e293b; color: #e5e7eb; }
+/* Cooler pastel gradients in dark mode */
+:root[data-bs-theme='dark'] .header-gradient { background: linear-gradient(135deg, #0b1220 0%, #0f172a 50%, #1e293b 100%); }
+:root[data-bs-theme='dark'] .temperature-gradient { background: linear-gradient(135deg, #1e3a8a 0%, #0ea5e9 100%); }
+:root[data-bs-theme='dark'] .humidity-gradient { background: linear-gradient(135deg, #0e7490 0%, #22d3ee 100%); }
+:root[data-bs-theme='dark'] .pm-gradient { background: linear-gradient(135deg, #3730a3 0%, #22d3ee 100%); }
+:root[data-bs-theme='dark'] .table { color: #e5e7eb; }
+:root[data-bs-theme='dark'] .table-light { --bs-table-bg: #111827; --bs-table-color: #e5e7eb; }
+:root[data-bs-theme='dark'] .text-body-secondary { color: #93a5be !important; }
+/* Cooler variants for cute badges in dark */
+:root[data-bs-theme='dark'] .cute-ok { background: #0a2e3a; color: #67e8f9; border-color: #155e75; }
+:root[data-bs-theme='dark'] .cute-mid { background: #382e0b; color: #fde68a; border-color: #713f12; }
+:root[data-bs-theme='dark'] .cute-bad { background: #311225; color: #f0abfc; border-color: #6b21a8; }
+:root[data-bs-theme='dark'] .cute-na { background: #0b1220; color: #cbd5e1; border-color: #1e293b; }
+:root[data-bs-theme='dark'] .popover.cute-pop { background: #0f172a; color: #e5e7eb; border-color: #1f2937; }
+:root[data-bs-theme='dark'] .popover.cute-pop .popover-header { background: #0b1220; color: #e5e7eb; }
+:root[data-bs-theme='dark'] .table-cute tbody tr { background-color: #0f172a; }
+:root[data-bs-theme='dark'] .table-cute tbody tr:hover { background-color: #0a2640; }
+:root[data-bs-theme='dark'] .table-cute td, :root[data-bs-theme='dark'] .table-cute th { border-color: #1e293b; }

@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Station Dashboard (WebSocket)</title>
+
+    <!-- Cute Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" xintegrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
+
+    <!-- Leaflet JavaScript -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body data-bs-theme="light" class="bg-light">
+    <!-- Header -->
+    <header class="header-gradient text-white py-4 shadow">
+        <div class="container d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2">
+            <div class="text-center text-sm-start">
+                <h1 class="h4 fw-bold mb-1">🌤️ สถานีตรวจวัดสภาพอากาศอัจฉริยะแบบเรียลไทม์เพื่อการเรียนรู้เชิงบูรณาการ</h1>
+                <p class="mb-0 opacity-75">A Real-time Smart Weather Station for Integrated Learning</p>
+            </div>
+            <button id="themeToggle" class="btn btn-outline-light d-flex align-items-center gap-2 rounded-pill px-3 py-2">
+                <span id="themeIcon">🌙</span>
+                <span id="themeText">Dark Mode</span>
+            </button>
+        </div>
+    </header>
+
+    <div class="result">
+        <h1 id="airQuility">Air Quility</h1>
+    </div>
+
+    <!-- Main -->
+    <main class="container py-4">
+        <!-- Cards -->
+        <div class="row g-4 mb-4">
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card pm-gradient rounded-4 p-4 shadow" id="pm10Card">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="fs-4">🌫️</span>
+                                <h3 class="h6 fw-semibold mb-0">PM2.5</h3>
+                            </div>
+                            <p class="display-6 fw-bold mb-1" id="pm10">-- µg/m³</p>
+                            <div class="d-flex align-items-center gap-2 small text-body-secondary">
+                                <span class="dot" style="background:#a855f7"></span>
+                                <span>อัปเดต: <span id="lastUpdate4">--</span></span>
+                            </div>
+                        </div>
+                        <div class="opacity-25 fs-1">🌫️</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card pm-gradient rounded-4 p-4 shadow" id="pm100Card">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="fs-4">🌫️</span>
+                                <h3 class="h6 fw-semibold mb-0">PM10</h3>
+                            </div>
+                            <p class="display-6 fw-bold mb-1" id="pm100">-- µg/m³</p>
+                            <div class="d-flex align-items-center gap-2 small text-body-secondary">
+                                <span class="dot" style="background:#a855f7"></span>
+                                <span>อัปเดต: <span id="lastUpdate5">--</span></span>
+                            </div>
+                        </div>
+                        <div class="opacity-25 fs-1">🌫️</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card pm-gradient rounded-4 p-4 shadow" id="pm25Card">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="fs-4">🌫️</span>
+                                <h3 class="h6 fw-semibold mb-0">CO</h3>
+                            </div>
+                            <p class="display-6 fw-bold mb-1" id="pm25">-- ppm</p>
+                            <div class="d-flex align-items-center gap-2 small text-body-secondary">
+                                <span class="dot" style="background:#a855f7"></span>
+                                <span>อัปเดต: <span id="lastUpdate3">--</span></span>
+                            </div>
+                        </div>
+                        <div class="opacity-25 fs-1">🌫️</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card temperature-gradient rounded-4 p-4 shadow">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="fs-4">🌡️</span>
+                                <h3 class="h6 fw-semibold mb-0">O₃</h3>
+                            </div>
+                            <p class="display-6 fw-bold mb-1" id="temperature">-- ppm</p>
+                            <div class="d-flex align-items-center gap-2 small text-body-secondary">
+                                <span class="dot" style="background:#22c55e"></span>
+                                <span>อัปเดต: <span id="lastUpdate">--</span></span>
+                            </div>
+                        </div>
+                        <div class="opacity-25 fs-1">☀️</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card humidity-gradient rounded-4 p-4 shadow">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="fs-4">💧</span>
+                                <h3 class="h6 fw-semibold mb-0">SO₂</h3>
+                            </div>
+                            <p class="display-6 fw-bold mb-1" id="humidity">-- ppb</p>
+                            <div class="d-flex align-items-center gap-2 small text-body-secondary">
+                                <span class="dot" style="background:#3b82f6"></span>
+                                <span>อัปเดต: <span id="lastUpdate2">--</span></span>
+                            </div>
+                        </div>
+                        <div class="opacity-25 fs-1">💧</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card temperature-gradient rounded-4 p-4 shadow">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="fs-4">🌡️</span>
+                                <h3 class="h6 fw-semibold mb-0">NO₂</h3>
+                            </div>
+                            <p class="display-6 fw-bold mb-1" id="temperature">-- ppb</p>
+                            <div class="d-flex align-items-center gap-2 small text-body-secondary">
+                                <span class="dot" style="background:#22c55e"></span>
+                                <span>อัปเดต: <span id="lastUpdate">--</span></span>
+                            </div>
+                        </div>
+                        <div class="opacity-25 fs-1">☀️</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card temperature-gradient rounded-4 p-4 shadow">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="fs-4">🌡️</span>
+                                <h3 class="h6 fw-semibold mb-0">อุณหภูมิ</h3>
+                            </div>
+                            <p class="display-6 fw-bold mb-1" id="temperature">--°C</p>
+                            <div class="d-flex align-items-center gap-2 small text-body-secondary">
+                                <span class="dot" style="background:#22c55e"></span>
+                                <span>อัปเดต: <span id="lastUpdate">--</span></span>
+                            </div>
+                        </div>
+                        <div class="opacity-25 fs-1">☀️</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card humidity-gradient rounded-4 p-4 shadow">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="fs-4">💧</span>
+                                <h3 class="h6 fw-semibold mb-0">ความชื้น</h3>
+                            </div>
+                            <p class="display-6 fw-bold mb-1" id="humidity">--%</p>
+                            <div class="d-flex align-items-center gap-2 small text-body-secondary">
+                                <span class="dot" style="background:#3b82f6"></span>
+                                <span>อัปเดต: <span id="lastUpdate2">--</span></span>
+                            </div>
+                        </div>
+                        <div class="opacity-25 fs-1">💧</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card rounded-4 p-4 shadow border-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="fs-4">📊</span>
+                                <h3 class="h6 fw-semibold mb-0">สถานะ</h3>
+                            </div>
+                            <p class="fs-3 fw-bold text-success mb-1" id="status">🟢 กำลังโหลด...</p>
+                            <div class="d-flex align-items-center gap-2 small text-body-secondary">
+                                <span class="dot" style="background:#22c55e"></span>
+                                <span>การเชื่อมต่อข้อมูล</span>
+                            </div>
+                        </div>
+                        <div class="opacity-25 fs-1">📡</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- Map + Table -->
+        <div class="row g-4">
+            <div class="col-12 col-lg-6">
+                <div class="card rounded-4 shadow p-3">
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <span class="fs-4">🗺️</span>
+                        <h3 class="h5 mb-0">ตำแหน่งสถานี</h3>
+                    </div>
+                    <div id="map" class="w-100" style="height:24rem;border-radius:1rem;overflow:hidden;box-shadow:0 .5rem 1rem rgba(0,0,0,.15)"></div>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-6">
+                <div class="card rounded-4 shadow p-3">
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <span class="fs-4">📋</span>
+                        <h3 class="h5 mb-0">ข้อมูลล่าสุด</h3>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-cute align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="text-start">พารามิเตอร์</th>
+                                    <th class="text-end">ค่า</th>
+                                    <th class="text-center">สถานะ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dataTable">
+                                <tr>
+                                    <td class="fw-medium">🌡️ อุณหภูมิ</td>
+                                    <td class="text-end fw-bold fs-6" id="tableTemp">--°C</td>
+                                    <td class="text-center"><span class="badge text-bg-secondary">⏳</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-medium">💧 ความชื้น</td>
+                                    <td class="text-end fw-bold fs-6" id="tableHumidity">--%</td>
+                                    <td class="text-center"><span class="badge text-bg-secondary">⏳</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-medium">🌫️ PM1.0</td>
+                                    <td class="text-end fw-bold fs-6" id="tablePM25">-- µg/m³</td>
+                                    <td class="text-center"><span class="badge text-bg-secondary">⏳</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-medium">🌫️ PM2.5</td>
+                                    <td class="text-end fw-bold fs-6" id="tablePM10">-- µg/m³</td>
+                                    <td class="text-center"><span class="badge text-bg-secondary">⏳</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-medium">🌫️ PM10</td>
+                                    <td class="text-end fw-bold fs-6" id="tablePM100">-- µg/m³</td>
+                                    <td class="text-center"><span class="badge text-bg-secondary">⏳</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="py-4 mt-4" style="background:linear-gradient(90deg,#1f2937,#111827);color:#fff;">
+        <div class="container text-center">
+            <div class="d-flex flex-column align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="fs-4">📊</span>
+                    <p class="h6 m-0">จัดทำโดย</p>
+                </div>
+                <div class="d-flex align-items-center gap-3 small text-white-50">
+                    <span>นายนนทกร เทพทะ</span>
+                    <span>•</span>
+                    <span>นายรัชนาท รัตนโน</span>
+                    <span>•</span>
+                    <span>นางสาวสุธิดา บุดดา</span>
+                </div>
+                <div class="d-flex align-items-center gap-3 small text-white-50">
+                    <span>68050252</span>
+                    <span>•</span>
+                    <span>68050464</span>
+                    <span>•</span>
+                    <span>68051218</span>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" xintegrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+
+    <!-- Custom JS -->
+    <script src="script.js"></script>
+</body>
+</html> 

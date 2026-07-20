@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Station Dashboard (WebSocket)</title>
+
+    <!-- Cute Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" xintegrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <!-- Leaflet JavaScript -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Custom CSS (from style.css) -->
+    <style>
+        /* Gradients for cards */
+        .header-gradient { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .temperature-gradient { background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%); }
+        .humidity-gradient { background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); }
+        .pm-gradient { background: linear-gradient(135deg, #d299c2 0%, #fef9d7 100%); }
+        .gas-gradient { background: linear-gradient(135deg, #f3e7e9 0%, #e3eeff 100%); }
+        .aqi-default-gradient { background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%); }
+
+        /* AQI Level Gradients (New) */
+        .aqi-good { background: linear-gradient(135deg, #a8e6cf 0%, #dcedc1 100%); border: 2px solid #22c55e; }
+        .aqi-moderate { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border: 2px solid #f59e0b; }
+        .aqi-unhealthy-sensitive { background: linear-gradient(135deg, #fed7aa 0%, #fb923c 100%); border: 2px solid #f97316; }
+        .aqi-unhealthy { background: linear-gradient(135deg, #fecaca 0%, #fca5a5 100%); border: 2px solid #ef4444; }
+        .aqi-very-unhealthy { background: linear-gradient(135deg, #e9d5ff 0%, #c084fc 100%); border: 2px solid #a855f7; }
+        .aqi-hazardous { background: linear-gradient(135deg, #a5b4fc 0%, #7c3aed 100%); border: 2px solid #7c3aed; color: #fff; }
+        .aqi-hazardous .text-body-secondary { color: rgba(255,255,255,0.75) !important; } /* Make text light on dark hazardous bg */
+
+
+        .pm-good { background: linear-gradient(135deg, #a8e6cf 0%, #dcedc1 100%); border: 2px solid #22c55e; }
+        .pm-moderate { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border: 2px solid #f59e0b; }
+        .pm-unhealthy { background: linear-gradient(135deg, #fecaca 0%, #fca5a5 100%); border: 2px solid #ef4444; }
+
+        .card { border: 1px solid rgba(0,0,0,.06); transition: all .25s ease; border-radius: 1rem; }
+        .card:hover { transform: translateY(-4px); box-shadow: 0 .75rem 1.25rem rgba(0,0,0,.08); }
+
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+        .dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; animation: pulse 2s infinite; }
+
+        /* Cute base */
+        body { font-family: 'Quicksand', system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, sans-serif; }
+        .cute-badge { border-radius: 999px; padding: .35rem .75rem; font-weight: 700; letter-spacing: .2px; }
+        .cute-ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+        .cute-mid { background: #fef9c3; color: #854d0e; border: 1px solid #fde68a; }
+        .cute-bad { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .cute-na { background: #e5e7eb; color: #374151; border: 1px solid #d1d5db; }
+        /* Cute table backgrounds */
+        .table-cute tbody tr { background-color: #ffffff; transition: background-color .18s ease; }
+        .table-cute tbody tr:hover { background-color: #f0f9ff; }
+        .table-cute td, .table-cute th { border-color: rgba(0,0,0,.06); }
+
+        /* Cute popover */
+        .popover.cute-pop { border-radius: 12px; border: 1px solid rgba(0,0,0,.1); box-shadow: 0 12px 28px rgba(0,0,0,.15); }
+        .popover.cute-pop .popover-header { font-weight: 700; border-bottom-color: rgba(0,0,0,.06); }
+        .popover.cute-pop .popover-body { font-size: .9rem; line-height: 1.4; }
+        .pop-anim { opacity: 0; transform: translateY(6px); transition: opacity .18s ease, transform .18s ease; }
+        .pop-anim.show { opacity: 1; transform: translateY(0); }
+
+        /* Dark theme overrides */
+        :root[data-bs-theme='dark'] body { background-color: #0b1220 !important; color: #e5e7eb; }
+        :root[data-bs-theme='dark'] body.bg-light { background-color: #0b1220 !important; }
+        :root[data-bs-theme='dark'] .card { background-color: #0f172a; border-color: #1e293b; color: #e5e7eb; }
+        /* Cooler pastel gradients in dark mode */
+        :root[data-bs-theme='dark'] .header-gradient { background: linear-gradient(135deg, #0b1220 0%, #0f172a 50%, #1e293b 100%); }
+        :root[data-bs-theme='dark'] .temperature-gradient { background: linear-gradient(135deg, #1e3a8a 0%, #0ea5e9 100%); }
+        :root[data-bs-theme='dark'] .humidity-gradient { background: linear-gradient(135deg, #0e7490 0%, #22d3ee 100%); }
+        :root[data-bs-theme='dark'] .pm-gradient { background: linear-gradient(135deg, #3730a3 0%, #22d3ee 100%); }
+        :root[data-bs-theme='dark'] .gas-gradient { background: linear-gradient(135deg, #1e293b 0%, #334155 100%); }
+        :root[data-bs-theme='dark'] .aqi-default-gradient { background: linear-gradient(135deg, #1e293b 0%, #334155 100%); }
+
+        :root[data-bs-theme='dark'] .table { color: #e5e7eb; }
+        :root[data-bs-theme='dark'] .table-light { --bs-table-bg: #111827; --bs-table-color: #e5e7eb; }
+        :root[data-bs-theme='dark'] .text-body-secondary { color: #93a5be !important; }
+        /* Cooler variants for cute badges in dark */
+        :root[data-bs-theme='dark'] .cute-ok { background: #0a2e3a; color: #67e8f9; border-color: #155e75; }
+        :root[data-bs-theme='dark'] .cute-mid { background: #382e0b; color: #fde68a; border-color: #713f12; }
+        :root[data-bs-theme='dark'] .cute-bad { background: #311225; color: #f0abfc; border-color: #6b21a8; }
+        :root[data-bs-theme='dark'] .cute-na { background: #0b1220; color: #cbd5e1; border-color: #1e293b; }
+        :root[data-bs-theme='dark'] .popover.cute-pop { background: #0f172a; color: #e5e7eb; border-color: #1f2937; }
+        :root[data-bs-theme='dark'] .popover.cute-pop .popover-header { background: #0b1220; color: #e5e7eb; }
+        :root[data-bs-theme='dark'] .table-cute tbody tr { background-color: #0f172a; }
+        :root[data-bs-theme='dark'] .table-cute tbody tr:hover { background-color: #0a2640; }
+        :root[data-bs-theme='dark'] .table-cute td, :root[data-bs-theme='dark'] .table-cute th { border-color: #1e293b; }
+    </style>
+</head>
+<body data-bs-theme="light" class="bg-light">
+    <!-- Header -->
+    <header class="header-gradient text-white py-4 shadow">
+        <div class="container d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2">
+            <div class="text-center text-sm-start">
+                <h1 class="h4 fw-bold mb-1">🌤️ สถานีตรวจวัดสภาพอากาศอัจฉริยะแบบเรียลไทม์เพื่อการเรียนรู้เชิงบูรณาการ</h1>
+                <p class="mb-0 opacity-75">A Real-time Smart Weather Station for Integrated Learning</p>
+            </div>
+            <button id="themeToggle" class="btn btn-outline-light d-flex align-items-center gap-2 rounded-pill px-3 py-2">
+                <span id="themeIcon">🌙</span>
+                <span id="themeText">Dark Mode</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main -->
+    <main class="container py-4">
+
+        <!-- [NEW] AQI Hero Section -->
+        <div class="card rounded-4 shadow-lg p-4 mb-4 aqi-default-gradient" id="aqiCard">
+            <div class="text-center">
+                <h2 class="h5 mb-1 text-body-secondary">ดัชนีคุณภาพอากาศ (AQI)</h2>
+                <p class="display-3 fw-bold mb-2" id="aqiValue">--</p>
+                <p class="h4 fw-medium mb-1" id="aqiLevel">กำลังโหลด...</p>
+                <div class="d-flex align-items-center justify-content-center gap-2 small text-body-secondary">
+                    <span class="dot" style="background:#a855f7"></span>
+                    <span>อัปเดต: <span id="lastUpdateAqi">--</span></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cards -->
+        <div class="row g-4 mb-4">
+            
+            <!-- [FIXED] Card: PM2.5 -->
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card pm-gradient rounded-4 p-4 shadow" id="pm25Card">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="fs-4">🌫️</span>
+                                <h3 class="h6 fw-semibold mb-0">PM2.5</h3>
+                            </div>
+                            <p class="display-6 fw-bold mb-1" id="pm25_val">-- µg/m³</p>
+                            <div class="d-flex align-items-center gap-2 small text-body-secondary">
+                                <span class="dot" style="background:#a855f7"></span>
+                                <span>อัปเดต: <span id="lastUpdatePM25">--</span></span>
+                            </div>
+                        </div>
+                        <div class="opacity-25 fs-1">🌫️</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- [FIXED] Card: PM10 -->
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card pm-gradient rounded-4 p-4 shadow" id="pm10Card">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="fs-4">🌫️</span>
+                                <h3 class="h6 fw-semibold mb-0">PM10</h3>
+                            </div>
+                            <p class="display-6 fw-bold mb-1" id="pm10_val">-- µg/m³</p>
+                            <div class="d-flex align-items-center gap-2 small text-body-secondary">
+                                <span class="dot" style="background:#a855f7"></span>
+                                <span>อัปเดต: <span id="lastUpdatePM10">--</span></span>
+                            </div>
+                        </div>
+                        <div class="opacity-25 fs-1">🌫️</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- [FIXED] Card: CO -->
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card gas-gradient rounded-4 p-4 shadow" id="coCard">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="fs-4">💨</span>
+                                <h3 class="h6 fw-semibold mb-0">CO</h3>
+                            </div>
+                            <p class="display-6 fw-bold mb-1" id="co_val">-- ppm</p>
+                            <div class="d-flex align-items-center gap-2 small text-body-secondary">
+                                <span class="dot" style="background:#84cc16"></span>
+                                <span>อัปเดต: <span id="lastUpdateCO">--</span></span>
+                            </div>
+                        </div>
+                        <div class="opacity-25 fs-1">💨</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- [FIXED] Card: O₃ -->
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card gas-gradient rounded-4 p-4 shadow" id="o3Card">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="fs-4">💨</span>
+                                <h3 class="h6 fw-semibold mb-0">O₃</h3>
+                            </div>
+                            <p class="display-6 fw-bold mb-1" id="o3_val">-- ppm</p>
+                            <div class="d-flex align-items-center gap-2 small text-body-secondary">
+                                <span class="dot" style="background:#84cc16"></span>
+                                <span>อัปเดต: <span id="lastUpdateO3">--</span></span>
+                            </div>
+                        </div>
+                        <div class="opacity-25 fs-1">💨</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- [FIXED] Card: SO₂ -->
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card gas-gradient rounded-4 p-4 shadow" id="so2Card">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="fs-4">💨</span>
+                                <h3 class="h6 fw-semibold mb-0">SO₂</h3>
+                            </div>
+                            <p class="display-6 fw-bold mb-1" id="so2_val">-- ppb</p>
+                            <div class="d-flex align-items-center gap-2 small text-body-secondary">
+                                <span class="dot" style="background:#84cc16"></span>
+                                <span>อัปเดต: <span id="lastUpdateSO2">--</span></span>
+                            </div>
+                        </div>
+                        <div class="opacity-25 fs-1">💨</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- [FIXED] Card: NO₂ -->
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card gas-gradient rounded-4 p-4 shadow" id="no2Card">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="fs-4">💨</span>
+                                <h3 class="h6 fw-semibold mb-0">NO₂</h3>
+                            </div>
+                            <p class="display-6 fw-bold mb-1" id="no2_val">-- ppb</p>
+                            <div class="d-flex align-items-center gap-2 small text-body-secondary">
+                                <span class="dot" style="background:#84cc16"></span>
+                                <span>อัปเดต: <span id="lastUpdateNO2">--</span></span>
+                            </div>
+                        </div>
+                        <div class="opacity-25 fs-1">💨</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- [FIXED] Card: Temperature -->
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card temperature-gradient rounded-4 p-4 shadow" id="tempCard">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="fs-4">🌡️</span>
+                                <h3 class="h6 fw-semibold mb-0">อุณหภูมิ</h3>
+                            </div>
+                            <p class="display-6 fw-bold mb-1" id="temp_val">--°C</p>
+                            <div class="d-flex align-items-center gap-2 small text-body-secondary">
+                                <span class="dot" style="background:#22c55e"></span>
+                                <span>อัปเดต: <span id="lastUpdateTemp">--</span></span>
+                            </div>
+                        </div>
+                        <div class="opacity-25 fs-1">☀️</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- [FIXED] Card: Humidity -->
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card humidity-gradient rounded-4 p-4 shadow" id="humCard">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="fs-4">💧</span>
+                                <h3 class="h6 fw-semibold mb-0">ความชื้น</h3>
+                            </div>
+                            <p class="display-6 fw-bold mb-1" id="hum_val">--%</p>
+                            <div class="d-flex align-items-center gap-2 small text-body-secondary">
+                                <span class="dot" style="background:#3b82f6"></span>
+                                <span>อัปเดต: <span id="lastUpdateHum">--</span></span>
+                            </div>
+                        </div>
+                        <div class="opacity-25 fs-1">💧</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card: Status (Original ID is fine) -->
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card rounded-4 p-4 shadow border-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="fs-4">📊</span>
+                                <h3 class="h6 fw-semibold mb-0">สถานะ</h3>
+                            </div>
+                            <p class="fs-3 fw-bold text-success mb-1" id="status">🟢 กำลังโหลด...</p>
+                            <div class="d-flex align-items-center gap-2 small text-body-secondary">
+                                <span class="dot" style="background:#22c55e"></span>
+                                <span>การเชื่อมต่อข้อมูล</span>
+                            </div>
+                        </div>
+                        <div class="opacity-25 fs-1">📡</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Map + Table -->
+        <div class="row g-4">
+            <div class="col-12 col-lg-6">
+                <div class="card rounded-4 shadow p-3">
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <span class="fs-4">🗺️</span>
+                        <h3 class="h5 mb-0">ตำแหน่งสถานี</h3>
+                    </div>
+                    <div id="map" class="w-100" style="height:24rem;border-radius:1rem;overflow:hidden;box-shadow:0 .5rem 1rem rgba(0,0,0,.15)"></div>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-6">
+                <div class="card rounded-4 shadow p-3">
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <span class="fs-4">📋</span>
+                        <h3 class="h5 mb-0">ข้อมูลล่าสุด</h3>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-cute align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="text-start">พารามิเตอร์</th>
+                                    <th class="text-end">ค่า</th>
+                                    <th class="text-center">สถานะ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dataTable">
+                                <!-- [FIXED] Table Rows with correct IDs -->
+                                <tr>
+                                    <td class="fw-medium">🌡️ อุณหภูมิ</td>
+                                    <td class="text-end fw-bold fs-6" id="tableTemp">--°C</td>
+                                    <td class="text-center"><span class="badge text-bg-secondary">⏳</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-medium">💧 ความชื้น</td>
+                                    <td class="text-end fw-bold fs-6" id="tableHumidity">--%</td>
+                                    <td class="text-center"><span class="badge text-bg-secondary">⏳</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-medium">🌫️ PM2.5</td>
+                                    <td class="text-end fw-bold fs-6" id="tablePM25">-- µg/m³</td>
+                                    <td class="text-center"><span class="badge text-bg-secondary">⏳</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-medium">🌫️ PM10</td>
+                                    <td class="text-end fw-bold fs-6" id="tablePM10">-- µg/m³</td>
+                                    <td class="text-center"><span class="badge text-bg-secondary">⏳</span></td>
+                                </tr>
+                                 <!-- [NEW] Table rows for new data -->
+                                <tr>
+                                    <td class="fw-medium">💨 CO</td>
+                                    <td class="text-end fw-bold fs-6" id="tableCO">-- ppm</td>
+                                    <td class="text-center"><span class="badge text-bg-secondary">⏳</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-medium">💨 O₃</td>
+                                    <td class="text-end fw-bold fs-6" id="tableO3">-- ppm</td>
+                                    <td class="text-center"><span class="badge text-bg-secondary">⏳</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-medium">💨 SO₂</td>
+                                    <td class="text-end fw-bold fs-6" id="tableSO2">-- ppb</td>
+                                    <td class="text-center"><span class="badge text-bg-secondary">⏳</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-medium">💨 NO₂</td>
+                                    <td class="text-end fw-bold fs-6" id="tableNO2">-- ppb</td>
+                                    <td class="text-center"><span class="badge text-bg-secondary">⏳</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="py-4 mt-4" style="background:linear-gradient(90deg,#1f2937,#111827);color:#fff;">
+        <div class="container text-center">
+            <div class="d-flex flex-column align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="fs-4">📊</span>
+                    <p class="h6 m-0">จัดทำโดย</p>
+                </div>
+                <div class="d-flex align-items-center gap-3 small text-white-50">
+                    <span>นายนนทกร เทพทะ</span>
+                    <span>•</span>
+                    <span>นายรัชนาท รัตนโน</span>
+                    <span>•</span>
+                    <span>นางสาวสุธิดา บุดดา</span>
+                </div>
+                <div class="d-flex align-items-center gap-3 small text-white-50">
+                    <span>68050252</span>
+                    <span>•</span>
+                    <span>68050464</span>
+                    <span>•</span>
+                    <span>68051218</span>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" xintegrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+
+    <!-- Custom JS (from script.js, now embedded and fixed) -->
+    <script>
+        // ========================================
+        // การตั้งค่า
+        // ========================================
+
+        // 1) พิกัดสถานี
+        const STATION_LAT = 13.727496;
+        const STATION_LNG = 100.772400;
+
+        // 2) ชื่อสถานี (ทางเลือก)
+        const STATION_NAME = 'My Weather Station';
+
+        // 3) เก็บค่าล่าสุด
+        let LAST_TEMP;
+        let LAST_HUM;
+
+        // ========================================
+        // ⚠️ โค้ดหลัก (WebSocket) ⚠️
+        // ========================================
+
+        // ⚠️ แก้ไข IP, Port และ Path ให้ตรงกับ Node-RED ของคุณ
+        // (127.0.0.1 คือ localhost ซึ่งถูกต้องถ้าคุณรันบนเครื่องเดียวกัน)
+        const wsUrl = `ws://127.0.0.1:1880/ws/weather`; 
+
+        function connectWebSocket() {
+            console.log("Connecting to WebSocket...", wsUrl);
+            updateStatus('🟡 กำลังเชื่อมต่อ...', 'text-warning');
+            
+            const ws = new WebSocket(wsUrl);
+
+            ws.onopen = () => {
+                console.log("WebSocket Connected!");
+                updateStatus('🟢 เชื่อมต่อสำเร็จ', 'text-success');
+            };
+
+            // เมื่อได้รับข้อมูลใหม่จาก Node-RED
+            ws.onmessage = (event) => {
+                console.log("Message received:", event.data);
+                try {
+                    // 1. แปลง JSON ที่ Node-RED ส่งมา
+                    const data = JSON.parse(event.data);
+
+                    // 2. [FIXED] สร้าง object ให้ตรงกับที่ฟังก์ชัน updateWeatherDisplay ต้องการ
+                    // (Node-RED ควรจะใส่ timestamp มาให้แล้ว)
+                    // [FIXED] This object is now syntactically correct and excludes PM1.0
+                    const normalized = {
+                        'Timestamp': data.timestamp, // ต้องมี timestamp
+                        'AQI': data.aqi, // [NEW]
+                        'Temperature': data.temperature,
+                        'Humidity': data.humidity,
+                        'PM2.5': data.pm2_5,
+                        'PM10': data.pm10,
+                        'CO': data.co, // [NEW]
+                        'O3': data.o3, // [NEW]
+                        'SO2': data.so2, // [NEW]
+                        'NO2': data.no2, // [NEW]
+                    };
+                    
+                    // 3. เรียกใช้ฟังก์ชันเดิมเพื่ออัปเดตหน้าจอ
+                    updateWeatherDisplay(normalized);
+
+                } catch (err) {
+                    console.error("Failed to parse JSON:", err);
+                }
+            };
+
+            ws.onclose = () => {
+                console.log("WebSocket Disconnected. Reconnecting in 3 seconds...");
+                updateStatus('🔴 ตัดการเชื่อมต่อ', 'text-danger');
+                // พยายามต่อใหม่ทุก 3 วินาที
+                setTimeout(connectWebSocket, 3000); 
+            };
+
+            ws.onerror = (err) => {
+                console.error("WebSocket Error:", err);
+                updateStatus('🔴 เกิดข้อผิดพลาด (WS)', 'text-danger');
+                ws.close();
+            };
+        }
+
+        // ========================================
+        // โค้ดเดิม (ฟังก์ชันแสดงผล)
+        // ========================================
+
+        function updateWeatherDisplay(data) {
+            // ใช้ timestamp จากข้อมูลที่ส่งมา
+            let displayTime;
+            if (data['Timestamp']) {
+                try {
+                    const ts = new Date(data['Timestamp']);
+                    displayTime = ts.toLocaleString('th-TH');
+                } catch (e) {
+                    displayTime = new Date().toLocaleString('th-TH');
+                }
+            } else {
+                displayTime = new Date().toLocaleString('th-TH');
+            }
+            
+            const safeNum = (val) => {
+                if (val === null || val === undefined) return undefined;
+                const n = typeof val === 'string' ? parseFloat(val.replace(/,/g, '')) : Number(val);
+                return Number.isFinite(n) ? n : undefined;
+            };
+
+            const tweenText = (el, from, to, suffix = '', digits = 1) => {
+                if (!el) return; // [FIX] ป้องกัน error ถ้า element ไม่มี
+                if (!Number.isFinite(from)) from = to;
+                const duration = 500;
+                const start = performance.now();
+                const animate = (t) => {
+                    const p = Math.min(1, (t - start) / duration);
+                    const value = from + (to - from) * p;
+                    el.textContent = `${value.toFixed(digits)}${suffix}`;
+                    if (p < 1) requestAnimationFrame(animate);
+                };
+                requestAnimationFrame(animate);
+            };
+
+            // [FIXED] ดึงค่าทั้งหมด (Removed pm1)
+            const aqi = safeNum(data['AQI']);
+            const temp = safeNum(data['Temperature']);
+            const hum = safeNum(data['Humidity']);
+            const pm25 = safeNum(data['PM2.5']);
+            const pm10 = safeNum(data['PM10']);
+            const co = safeNum(data['CO']);
+            const o3 = safeNum(data['O3']);
+            const so2 = safeNum(data['SO2']);
+            const no2 = safeNum(data['NO2']);
+
+            // [NEW] Update AQI
+            if (aqi !== undefined) {
+                const el = document.getElementById('aqiValue');
+                const prev = parseFloat((el.textContent || '').replace(/[^0-9.-]/g, ''));
+                tweenText(el, prev, aqi, '', 0); // AQI ไม่มีทศนิยม
+                document.getElementById('lastUpdateAqi').textContent = displayTime;
+                updateAqiCardColor('aqiCard', aqi);
+            } else {
+                document.getElementById('aqiValue').textContent = '--';
+                document.getElementById('aqiLevel').textContent = 'ไม่มีข้อมูล';
+                document.getElementById('lastUpdateAqi').textContent = displayTime;
+                updateAqiCardColor('aqiCard', undefined);
+            }
+
+            // [FIXED] Update Temperature (ใช้ ID ใหม่ 'temp_val')
+            if (temp !== undefined) {
+                const el = document.getElementById('temp_val');
+                const prev = parseFloat((el.textContent || '').replace(/[^0-9.-]/g, ''));
+                tweenText(el, prev, temp, '°C', 1);
+                document.getElementById('tableTemp').textContent = `${temp.toFixed(1)}°C`;
+                document.getElementById('lastUpdateTemp').textContent = displayTime;
+                LAST_TEMP = temp;
+            } else {
+                document.getElementById('temp_val').textContent = '--°C';
+                document.getElementById('tableTemp').textContent = '--°C';
+                LAST_TEMP = undefined;
+            }
+            
+            // [FIXED] Update Humidity (ใช้ ID ใหม่ 'hum_val')
+            if (hum !== undefined) {
+                const el = document.getElementById('hum_val');
+                const prev = parseFloat((el.textContent || '').replace(/[^0-9.-]/g, ''));
+                tweenText(el, prev, hum, '%', 1);
+                document.getElementById('tableHumidity').textContent = `${hum.toFixed(1)}%`;
+                document.getElementById('lastUpdateHum').textContent = displayTime;
+                LAST_HUM = hum;
+            } else {
+                document.getElementById('hum_val').textContent = '--%';
+                document.getElementById('tableHumidity').textContent = '--%';
+                LAST_HUM = undefined;
+            }
+
+            // [FIXED] Update PM2.5 (ใช้ ID ใหม่ 'pm25_val')
+            if (pm25 !== undefined) {
+                const el = document.getElementById('pm25_val');
+                const prev = parseFloat((el.textContent || '').replace(/[^0-9.-]/g, ''));
+                tweenText(el, prev, pm25, ' µg/m³', 1);
+                document.getElementById('tablePM25').textContent = `${pm25.toFixed(1)} µg/m³`;
+                document.getElementById('lastUpdatePM25').textContent = displayTime;
+                updatePMCardColor('pm25Card', pm25, 50, 100, 'PM2.5'); // (เกณฑ์ US AQI)
+            } else {
+                document.getElementById('pm25_val').textContent = '-- µg/m³';
+                document.getElementById('tablePM25').textContent = '-- µg/m³';
+                updatePMCardColor('pm25Card', undefined, 50, 100, 'PM2.5');
+            }
+
+            // [FIXED] Update PM10 (ใช้ ID ใหม่ 'pm10_val')
+            if (pm10 !== undefined) {
+                const el = document.getElementById('pm10_val');
+                const prev = parseFloat((el.textContent || '').replace(/[^0-9.-]/g, ''));
+                tweenText(el, prev, pm10, ' µg/m³', 1);
+                document.getElementById('tablePM10').textContent = `${pm10.toFixed(1)} µg/m³`;
+                document.getElementById('lastUpdatePM10').textContent = displayTime;
+                updatePMCardColor('pm10Card', pm10, 100, 200, 'PM10'); // (เกณฑ์ US AQI)
+            } else {
+                document.getElementById('pm10_val').textContent = '-- µg/m³';
+                document.getElementById('tablePM10').textContent = '-- µg/m³';
+                updatePMCardColor('pm10Card', undefined, 100, 200, 'PM10');
+            }
+            
+            // [NEW] Update CO
+            if (co !== undefined) {
+                const el = document.getElementById('co_val');
+                const prev = parseFloat((el.textContent || '').replace(/[^0-9.-]/g, ''));
+                tweenText(el, prev, co, ' ppm', 2); // CO อาจมีทศนิยม 2 ตำแหน่ง
+                document.getElementById('tableCO').textContent = `${co.toFixed(2)} ppm`;
+                document.getElementById('lastUpdateCO').textContent = displayTime;
+                // (เพิ่มฟังก์ชัน updateGasCardColor ถ้าต้องการ)
+            } else {
+                document.getElementById('co_val').textContent = '-- ppm';
+                document.getElementById('tableCO').textContent = '-- ppm';
+            }
+            
+            // [NEW] Update O3
+            if (o3 !== undefined) {
+                const el = document.getElementById('o3_val');
+                const prev = parseFloat((el.textContent || '').replace(/[^0-9.-]/g, ''));
+                tweenText(el, prev, o3, ' ppm', 3); // O3 อาจมีทศนิยม 3 ตำแหน่ง
+                document.getElementById('tableO3').textContent = `${o3.toFixed(3)} ppm`;
+                document.getElementById('lastUpdateO3').textContent = displayTime;
+            } else {
+                document.getElementById('o3_val').textContent = '-- ppm';
+                document.getElementById('tableO3').textContent = '-- ppm';
+            }
+            
+            // [NEW] Update SO2
+            if (so2 !== undefined) {
+                const el = document.getElementById('so2_val');
+                const prev = parseFloat((el.textContent || '').replace(/[^0-9.-]/g, ''));
+                tweenText(el, prev, so2, ' ppb', 1);
+                document.getElementById('tableSO2').textContent = `${so2.toFixed(1)} ppb`;
+                document.getElementById('lastUpdateSO2').textContent = displayTime;
+            } else {
+                document.getElementById('so2_val').textContent = '-- ppb';
+                document.getElementById('tableSO2').textContent = '-- ppb';
+            }
+
+            // [NEW] Update NO2
+            if (no2 !== undefined) {
+                const el = document.getElementById('no2_val');
+                const prev = parseFloat((el.textContent || '').replace(/[^0-9.-]/g, ''));
+                tweenText(el, prev, no2, ' ppb', 1);
+                document.getElementById('tableNO2').textContent = `${no2.toFixed(1)} ppb`;
+                document.getElementById('lastUpdateNO2').textContent = displayTime;
+            } else {
+                document.getElementById('no2_val').textContent = '-- ppb';
+                document.getElementById('tableNO2').textContent = '-- ppb';
+            }
+
+            // อัปเดต Badges และ Popovers
+            setTempHumidityBadges(LAST_TEMP, LAST_HUM); 
+            setGasBadges(co, o3, so2, no2); // [NEW] เรียกใช้ฟังก์ชันใหม่สำหรับแก๊ส
+            // (Note: You might want to create a setGasBadges function for CO, O3, etc. later) <-- ลบ comment เก่านี้ออก
+            initPopovers();
+        }
+
+        // [NEW] Function to update AQI card color and level text
+        function updateAqiCardColor(cardId, aqi) {
+            const card = document.getElementById(cardId);
+            const levelEl = document.getElementById('aqiLevel');
+            if (!card || !levelEl) return;
+
+            // ลบ class สีทั้งหมดออกก่อน
+            card.classList.remove('aqi-default-gradient', 'aqi-good', 'aqi-moderate', 'aqi-unhealthy-sensitive', 'aqi-unhealthy', 'aqi-very-unhealthy', 'aqi-hazardous');
+            
+            let levelText = 'ไม่มีข้อมูล';
+            let aqiClass = 'aqi-default-gradient';
+
+            if (aqi === undefined || aqi === null) {
+                // ใช้สีเริ่มต้น
+            } else if (aqi <= 50) {
+                levelText = 'ดี';
+                aqiClass = 'aqi-good';
+            } else if (aqi <= 100) {
+                levelText = 'ปานกลาง';
+                aqiClass = 'aqi-moderate';
+            } else if (aqi <= 150) {
+                levelText = 'มีผลต่อกลุ่มบอบบาง';
+                aqiClass = 'aqi-unhealthy-sensitive';
+            } else if (aqi <= 200) {
+                levelText = 'มีผลต่อสุขภาพ';
+                aqiClass = 'aqi-unhealthy';
+            } else if (aqi <= 300) {
+                levelText = 'มีผลรุนแรง';
+                aqiClass = 'aqi-very-unhealthy';
+            } else {
+                levelText = 'อันตราย';
+                aqiClass = 'aqi-hazardous';
+            }
+
+            levelEl.textContent = levelText;
+            card.classList.add(aqiClass);
+        }
+
+        // [FIXED] Function to update PM cards (now receives title)
+        function updatePMCardColor(cardId, value, goodThreshold, moderateThreshold, title) {
+            const card = document.getElementById(cardId);
+            if (!card) return;
+            card.classList.remove('pm-good', 'pm-moderate', 'pm-unhealthy', 'pm-gradient');
+
+            // [FIXED] หา ID ของ table row ที่ถูกต้อง
+            let statusCellId;
+            if (cardId === 'pm25Card') statusCellId = 'tablePM25';
+            else if (cardId === 'pm10Card') statusCellId = 'tablePM10';
+            else return; // ถ้าไม่เจอ ID ที่ตรงกัน
+
+            const td = document.getElementById(statusCellId).closest('tr').querySelector('td.text-center');
+            let badgeCls = 'cute-na'; let label = 'N/A'; let detail = 'ไม่มีข้อมูล';
+            
+            if (Number.isFinite(value)) {
+                if (value <= goodThreshold) { 
+                    card.classList.add('pm-good');
+                    badgeCls = 'cute-ok'; label = 'ดี'; detail = 'คุณภาพอากาศดี เหมาะต่อกิจกรรมกลางแจ้ง | Good air quality.'; 
+                }
+                else if (value <= moderateThreshold) { 
+                    card.classList.add('pm-moderate');
+                    badgeCls = 'cute-mid'; label = 'ปานกลาง'; detail = 'อาจมีผลกับผู้ที่ไวต่อมลพิษ | May affect sensitive groups.'; 
+                }
+                else { 
+                    card.classList.add('pm-unhealthy');
+                    badgeCls = 'cute-bad'; label = 'ไม่ดี'; detail = 'หลีกเลี่ยงกิจกรรมกลางแจ้ง ใส่หน้ากาก | Unhealthy, limit outdoor activity.'; 
+                }
+            } else {
+                card.classList.add('pm-gradient'); // สี default ถ้าไม่มีข้อมูล
+            }
+            
+            const badge = document.createElement('span');
+            badge.className = `cute-badge ${badgeCls}`;
+            badge.textContent = label;
+            badge.style.cursor = 'pointer';
+            badge.setAttribute('tabindex', '0');
+            badge.setAttribute('data-bs-toggle', 'popover');
+            badge.setAttribute('data-bs-trigger', 'hover focus');
+            badge.setAttribute('data-bs-custom-class', 'cute-pop pop-anim');
+            badge.setAttribute('data-bs-placement', 'top');
+            
+            const advice = label === 'ดี'
+                ? 'แนะนำ: ทำกิจกรรมกลางแจ้งได้ตามปกติ'
+                : label === 'ปานกลาง'
+                ? 'แนะนำ: ผู้ไวต่อมลพิษควรลดกิจกรรมกลางแจ้ง'
+                : (label === 'ไม่ดี' ? 'แนะนำ: ใส่หน้ากาก/หลีกเลี่ยงกิจกรรมกลางแจ้ง' : 'รอข้อมูล...');
+            
+            const body = `${detail}<br><small>${advice} • Current: ${Number.isFinite(value) ? value.toFixed(1) : '--'} µg/m³</small>`;
+            badge.setAttribute('data-bs-title', `${title} • ${label}`); // [FIXED] ใช้ title ที่รับมา
+            badge.setAttribute('data-bs-html', 'true');
+            badge.setAttribute('data-bs-content', body);
+            td.innerHTML = '';
+            td.appendChild(badge);
+        }
+
+        // [FIXED] Function to update Temp/Hum badges (using correct table IDs)
+        function setTempHumidityBadges(temp, hum) {
+            const rows = [
+                { 
+                    id: 'tableTemp', // [FIXED]
+                    value: temp, 
+                    unit: '°C', 
+                    title: 'Temperature', 
+                    ranges: [
+                        {max: 32, cls: 'cute-ok', label: 'สบาย', detail: 'อุณหภูมิสบาย | Comfortable.', advice: 'ดื่มน้ำเพียงพอ ทำกิจกรรมได้ปกติ | Stay hydrated; normal activities.'},
+                        {max: 37, cls: 'cute-mid', label: 'ร้อน', detail: 'อาจไม่สบาย | Warm.', advice: 'พักเป็นระยะ หลีกเลี่ยงแดดจัด ดื่มน้ำบ่อย ๆ | Take breaks, avoid direct sun, hydrate.'},
+                        {max: Infinity, cls: 'cute-bad', label: 'ร้อนมาก', detail: 'เสี่ยงฮีทสโตรก | Risk of heat stress.', advice: 'จำกัดกิจกรรมกลางแจ้ง เฝ้าระวังอาการฮีทสโตรก | Limit outdoor activity; watch for heat stress.'}
+                    ]
+                },
+                { 
+                    id: 'tableHumidity', // [FIXED]
+                    value: hum, 
+                    unit: '%', 
+                    title: 'Humidity', 
+                    ranges: [
+                        {max: 70, cls: 'cute-ok', label: 'เหมาะสม', detail: 'ความชื้นเหมาะสม | Optimal humidity.', advice: 'ระบายอากาศตามปกติ ลดความอับชื้น | Normal ventilation; keep space dry.'},
+                        {max: 85, cls: 'cute-mid', label: 'ชื้น', detail: 'อาจอึดอัด | Humid.', advice: 'เพิ่มการระบายอากาศ/เปิดพัดลม ดูดอากาศ หรือใช้เครื่องลดความชื้น | Increase ventilation/dehumidify.'},
+                        {max: Infinity, cls: 'cute-bad', label: 'ชื้นมาก', detail: 'เสี่ยงรา/ไม่สบาย | Very humid.', advice: 'High mold risk; use dehumidifier/AC.'}
+                    ]
+                }
+            ];
+
+            rows.forEach(r => {
+                const rowEl = document.getElementById(r.id);
+                if (!rowEl) return; // [FIXM] ป้องกัน error ถ้า element ไม่มี
+                const td = rowEl.closest('tr').querySelector('td.text-center');
+                let badgeCls = 'cute-na';
+                let label = 'N/A';
+                let detail = 'ไม่มีข้อมูล';
+                let advice = 'รอข้อมูล...';
+                
+                if (Number.isFinite(r.value)) {
+                    const range = r.ranges.find(x => r.value <= x.max) || r.ranges[r.ranges.length - 1];
+                    badgeCls = range.cls;
+                    label = range.label;
+                    detail = range.detail;
+                    advice = range.advice;
+                }
+
+                const badge = document.createElement('span');
+                badge.className = `cute-badge ${badgeCls}`;
+                badge.textContent = label;
+                badge.style.cursor = 'pointer';
+                badge.setAttribute('tabindex', '0');
+                badge.setAttribute('data-bs-toggle', 'popover');
+                badge.setAttribute('data-bs-trigger', 'hover focus');
+                badge.setAttribute('data-bs-custom-class', 'cute-pop pop-anim');
+                badge.setAttribute('data-bs-placement', 'top');
+
+                const body = `${detail}<br><small>คำแนะนำ: ${advice} • Current: ${Number.isFinite(r.value) ? r.value.toFixed(1) : '--'} ${r.unit}</small>`;
+                badge.setAttribute('data-bs-title', `${r.title} • ${label}`);
+                badge.setAttribute('data-bs-html', 'true');
+                badge.setAttribute('data-bs-content', body);
+                
+                td.innerHTML = '';
+                td.appendChild(badge);
+            });
+        }
+
+        // [NEW] Function to update Gas badges (CO, O3, SO2, NO2)
+        function setGasBadges(co, o3, so2, no2) {
+            const rows = [
+                { 
+                    id: 'tableCO', value: co, unit: 'ppm', title: 'CO', decimals: 2,
+                    ranges: [ // (Based on EPA 8-hour standard)
+                        {max: 4.4, cls: 'cute-ok', label: 'ดี', detail: 'ระดับ CO ปลอดภัย | Good.', advice: 'คุณภาพอากาศดี | Good air quality.'},
+                        {max: 9.4, cls: 'cute-mid', label: 'ปานกลาง', detail: 'อาจมีผลต่อกลุ่มบอบบาง | Moderate.', advice: 'กลุ่มบอบบางควรลดการสัมผัส | Sensitive groups reduce exposure.'},
+                        {max: Infinity, cls: 'cute-bad', label: 'ไม่ดี', detail: 'มีผลต่อสุขภาพ | Unhealthy.', advice: 'หลีกเลี่ยงการสัมผัส | Avoid exposure.'}
+                    ]
+                },
+                { 
+                    id: 'tableO3', value: o3, unit: 'ppm', title: 'Ozone (O₃)', decimals: 3,
+                    ranges: [ // (Based on EPA 8-hour standard)
+                        {max: 0.054, cls: 'cute-ok', label: 'ดี', detail: 'ระดับ O₃ ปลอดภัย | Good.', advice: 'คุณภาพอากาศดี | Good air quality.'},
+                        {max: 0.070, cls: 'cute-mid', label: 'ปานกลาง', detail: 'อาจมีผลต่อกลุ่มบอบบาง | Moderate.', advice: 'กลุ่มบอบบางควรลดกิจกรรมกลางแจ้ง | Sensitive groups reduce outdoor activity.'},
+                        {max: Infinity, cls: 'cute-bad', label: 'ไม่ดี', detail: 'มีผลต่อสุขภาพ | Unhealthy.', advice: 'ลดกิจกรรมกลางแจ้ง | Reduce outdoor activity.'}
+                    ]
+                },
+                { 
+                    id: 'tableSO2', value: so2, unit: 'ppb', title: 'SO₂', decimals: 1,
+                    ranges: [ // (Based on EPA 1-hour standard)
+                        {max: 35, cls: 'cute-ok', label: 'ดี', detail: 'ระดับ SO₂ ปลอดภัย | Good.', advice: 'คุณภาพอากาศดี | Good air quality.'},
+                        {max: 75, cls: 'cute-mid', label: 'ปานกลาง', detail: 'อาจมีผลต่อกลุ่มบอบบาง | Moderate.', advice: 'กลุ่มบอบบางควรระวัง | Sensitive groups take care.'},
+                        {max: Infinity, cls: 'cute-bad', label: 'ไม่ดี', detail: 'มีผลต่อสุขภาพ | Unhealthy.', advice: 'ลดการสัมผัส | Reduce exposure.'}
+                    ]
+                },
+                { 
+                    id: 'tableNO2', value: no2, unit: 'ppb', title: 'NO₂', decimals: 1,
+                    ranges: [ // (Based on EPA 1-hour standard)
+                        {max: 53, cls: 'cute-ok', label: 'ดี', detail: 'ระดับ NO₂ ปลอดภัย | Good.', advice: 'คุณภาพอากาศดี | Good air quality.'},
+                        {max: 100, cls: 'cute-mid', label: 'ปานกลาง', detail: 'อาจมีผลต่อกลุ่มบอบบาง | Moderate.', advice: 'กลุ่มบอบบางควรระวัง | Sensitive groups take care.'},
+                        {max: Infinity, cls: 'cute-bad', label: 'ไม่ดี', detail: 'มีผลต่อสุขภาพ | Unhealthy.', advice: 'ลดการสัมผัส | Reduce exposure.'}
+                    ]
+                }
+            ];
+
+            rows.forEach(r => {
+                const rowEl = document.getElementById(r.id);
+                if (!rowEl) return;
+                const td = rowEl.closest('tr').querySelector('td.text-center');
+                if (!td) return; // Guard clause
+                
+                let badgeCls = 'cute-na';
+                let label = 'N/A';
+                let detail = 'ไม่มีข้อมูล';
+                let advice = 'รอข้อมูล...';
+                
+                if (Number.isFinite(r.value)) {
+                    const range = r.ranges.find(x => r.value <= x.max) || r.ranges[r.ranges.length - 1];
+                    badgeCls = range.cls;
+                    label = range.label;
+                    detail = range.detail;
+                    advice = range.advice;
+                }
+
+                const badge = document.createElement('span');
+                badge.className = `cute-badge ${badgeCls}`;
+                badge.textContent = label;
+                badge.style.cursor = 'pointer';
+                badge.setAttribute('tabindex', '0');
+                badge.setAttribute('data-bs-toggle', 'popover');
+                badge.setAttribute('data-bs-trigger', 'hover focus');
+                badge.setAttribute('data-bs-custom-class', 'cute-pop pop-anim');
+                badge.setAttribute('data-bs-placement', 'top');
+
+                // ใช้ 'decimals' ที่กำหนดไว้ใน object เพื่อ format ค่า
+                const body = `${detail}<br><small>คำแนะนำ: ${advice} • Current: ${Number.isFinite(r.value) ? r.value.toFixed(r.decimals) : '--'} ${r.unit}</small>`;
+                badge.setAttribute('data-bs-title', `${r.title} • ${label}`);
+                badge.setAttribute('data-bs-html', 'true');
+                badge.setAttribute('data-bs-content', body);
+                
+                td.innerHTML = '';
+                td.appendChild(badge);
+            });
+        }
+
+        function updateStatus(message, bootstrapColorClass) {
+            const el = document.getElementById('status');
+            el.textContent = message;
+            el.className = `fs-3 fw-bold ${bootstrapColorClass} mb-1`;
+        }
+
+        function initPopovers() {
+            const popoverTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="popover"]'));
+            popoverTriggerList.forEach((el) => {
+                const existing = bootstrap.Popover.getInstance(el);
+                if (existing) existing.dispose();
+                
+                const pop = new bootstrap.Popover(el);
+                
+                el.addEventListener('shown.bs.popover', () => {
+                    const tip = pop.tip;
+                    if (tip) {
+                        tip.classList.add('show');
+                    }
+                });
+            });
+        }
+
+        function initMap() {
+            const map = L.map('map').setView([STATION_LAT, STATION_LNG], 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors' }).addTo(map);
+            const marker = L.marker([STATION_LAT, STATION_LNG]).addTo(map);
+            
+            marker.bindPopup(`
+                <div class="text-center">
+                    <h3 class="fw-bold h6">${STATION_NAME}</h3>
+                    <p class="small text-body-secondary">สถานีตรวจวัดอากาศ</p>
+                </div>
+            `).openPopup();
+        }
+
+        function initThemeToggle() {
+            const themeToggle = document.getElementById('themeToggle');
+            const themeIcon = document.getElementById('themeIcon');
+            const themeText = document.getElementById('themeText');
+            const root = document.documentElement;
+            const body = document.body;
+            const saved = localStorage.getItem('theme') || 'light';
+            const applyTheme = (mode) => {
+                const isDark = mode === 'dark';
+                root.setAttribute('data-bs-theme', isDark ? 'dark' : 'light');
+                body.classList.toggle('bg-light', !isDark);
+                body.classList.toggle('bg-dark', isDark);
+                if (isDark) {
+                    themeIcon.textContent = '☀️';
+                    themeText.textContent = 'Light Mode';
+                } else {
+                    themeIcon.textContent = '🌙';
+                    themeText.textContent = 'Dark Mode';
+                }
+            };
+            applyTheme(saved);
+            themeToggle.addEventListener('click', () => {
+                const isDark = root.getAttribute('data-bs-theme') === 'dark';
+                const next = isDark ? 'light' : 'dark';
+                applyTheme(next);
+                localStorage.setItem('theme', next);
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initThemeToggle();
+            initMap();
+            // เริ่มการเชื่อมต่อ WebSocket
+            connectWebSocket();
+        });
+    </script>
+</body>
+</html>
